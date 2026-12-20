@@ -1,8 +1,11 @@
-BimCraft
+Anakin BIM (ProjectAnakin Distribution)
+Modified by ProjectAnakin (2026) — rebranded browser edition for bim.projectanakin.com.
+
+Based on BimCraft (CadCraft family):
 Copyright 2026 The Data Design Group, Inc.
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 It uses third-party software under their own permissive licenses: see THIRD_PARTY.md.
 
-CadCraft and the names of the apps in the CadCraft family are trademarks of The Data Design Group, Inc.
-The Apache License does not grant permission to use them (section 6); a fork must use another name.
+CadCraft, BimCraft, and the names of the apps in the CadCraft family are trademarks of The Data Design Group, Inc.
+This independent fork is distributed under the name "Anakin BIM" in accordance with Apache-2.0 Section 6 and TRADEMARKS.md.
