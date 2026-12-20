@@ -13,17 +13,39 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
+const execFileAsync = promisify(execFile);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const VENDOR = path.join(HERE, 'vendor');
 
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 
+async function downloadBytes(url) {
+  try {
+    const r = await fetch(url, {
+      headers: { 'User-Agent': 'Anakin-BIM-Builder/1.0' },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return Buffer.from(await r.arrayBuffer());
+  } catch {
+    const { stdout } = await execFileAsync(
+      'curl',
+      ['-4', '--http1.1', '-fsSL', '--max-time', '45', '--retry', '2', '--retry-delay', '2', url],
+      { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 },
+    );
+    return stdout;
+  }
+}
+
 /** @returns {{fetched: number, kept: number, failed: string[]}} */
 export async function fetchVendor({ only = null, quiet = false, oracles = false } = {}) {
   const list = JSON.parse(fs.readFileSync(path.join(HERE, 'vendor.json'), 'utf8'));
   const origin = JSON.parse(fs.readFileSync(path.join(HERE, 'app.json'), 'utf8')).origin || 'https://getcadcraft.com';
+  const mirrors = Array.from(new Set(['https://studio.projectanakin.com', 'https://takeoff.projectanakin.com', origin]));
   let fetched = 0, kept = 0;
   const failed = [];
   for (const [lib, v] of Object.entries({ ...list.libs, ...(oracles ? list.oracles || {} : {}) })) {
@@ -39,16 +61,12 @@ export async function fetchVendor({ only = null, quiet = false, oracles = false 
     const worker = async () => {
       while (i < queue.length) {
         const [rel, size, hash] = queue[i++];
-        const url = `${origin}/assets/vendor/${lib}/${v.version}/${rel.split('/').map(encodeURIComponent).join('/')}`;
+        const encodedRel = rel.split('/').map(encodeURIComponent).join('/');
         let lastErr = null;
-        for (let attempt = 1; attempt <= 6; attempt++) {
+        for (const base of mirrors) {
+          const url = `${base}/assets/vendor/${lib}/${v.version}/${encodedRel}`;
           try {
-            const r = await fetch(url, {
-              headers: { Connection: 'close', 'User-Agent': 'Anakin-BIM-Builder/1.0' },
-              signal: AbortSignal.timeout(45_000),
-            });
-            if (!r.ok) throw new Error('HTTP ' + r.status);
-            const buf = Buffer.from(await r.arrayBuffer());
+            const buf = await downloadBytes(url);
             if (buf.length !== size || sha(buf) !== hash) throw new Error('checksum mismatch');
             const f = path.join(VENDOR, lib, v.version, rel);
             fs.mkdirSync(path.dirname(f), { recursive: true });
@@ -58,13 +76,12 @@ export async function fetchVendor({ only = null, quiet = false, oracles = false 
             break;
           } catch (e) {
             lastErr = e;
-            if (attempt < 6) await new Promise((res) => setTimeout(res, attempt * 2000));
           }
         }
         if (lastErr) failed.push(`${lib}/${v.version}/${rel}: ${lastErr.message}`);
       }
     };
-    await Promise.all(Array.from({ length: 1 }, worker));
+    await Promise.all(Array.from({ length: 6 }, worker));
   }
   return { fetched, kept, failed };
 }
