@@ -3,10 +3,10 @@
     "version": 1,
     "app": {
         "slug": "bimcraft",
-        "name": "BimCraft",
+        "name": "Anakin BIM",
         "layer": "blue",
         "role": "BIM review & editing",
-        "tagline": "Open the model. Check it. Change it.",
+        "tagline": "Parametric IFC building modeling, schedules & clash checks on ProjectAnakin.",
         "short": "Open, check and edit IFC building models, with 3D, sections, schedules and clash checks."
     },
     "others": {
