@@ -41,9 +41,12 @@ export async function fetchVendor({ only = null, quiet = false, oracles = false 
         const [rel, size, hash] = queue[i++];
         const url = `${origin}/assets/vendor/${lib}/${v.version}/${rel.split('/').map(encodeURIComponent).join('/')}`;
         let lastErr = null;
-        for (let attempt = 1; attempt <= 4; attempt++) {
+        for (let attempt = 1; attempt <= 6; attempt++) {
           try {
-            const r = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+            const r = await fetch(url, {
+              headers: { Connection: 'close', 'User-Agent': 'Anakin-BIM-Builder/1.0' },
+              signal: AbortSignal.timeout(45_000),
+            });
             if (!r.ok) throw new Error('HTTP ' + r.status);
             const buf = Buffer.from(await r.arrayBuffer());
             if (buf.length !== size || sha(buf) !== hash) throw new Error('checksum mismatch');
@@ -55,13 +58,13 @@ export async function fetchVendor({ only = null, quiet = false, oracles = false 
             break;
           } catch (e) {
             lastErr = e;
-            if (attempt < 4) await new Promise((res) => setTimeout(res, attempt * 1500));
+            if (attempt < 6) await new Promise((res) => setTimeout(res, attempt * 2000));
           }
         }
         if (lastErr) failed.push(`${lib}/${v.version}/${rel}: ${lastErr.message}`);
       }
     };
-    await Promise.all(Array.from({ length: 2 }, worker));
+    await Promise.all(Array.from({ length: 1 }, worker));
   }
   return { fetched, kept, failed };
 }
